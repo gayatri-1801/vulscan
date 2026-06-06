@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ColdBox Security Lab - Executive DevSecOps Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand">
+                <span class="logo-icon">🛡️</span>
+                <h1>ColdBox Security Lab</h1>
+                <span class="badge badge-secondary">Production-Ready v1.0</span>
+            </div>
+            <nav class="tab-navigation">
+                <button class="nav-btn active" onclick="switchTab('overview-tab', this)" id="btn-tab-overview">Overview & Status</button>
+                <button class="nav-btn" onclick="switchTab('exploit-tab', this)" id="btn-tab-exploit">Live Exploit Lab</button>
+                <button class="nav-btn" onclick="switchTab('code-tab', this)" id="btn-tab-code">Code Audit Console</button>
+                <button class="nav-btn" onclick="switchTab('scanners-tab', this)" id="btn-tab-scanners">SAST & DAST Docs</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- TAB 1: OVERVIEW & STATUS -->
+        <section id="overview-tab" class="tab-content active">
+            <div class="card-intro">
+                <h2>Security Lab Overview</h2>
+                <p>This sandbox environment is designed for cyber security professionals to evaluate vulnerable configurations against secure implementations. It contains a vulnerable instance, a hardened instance, and a ModSecurity Web Application Firewall (WAF) reverse proxy operating side-by-side.</p>
+            </div>
+
+            <div class="section-title">
+                <h3>Container Service Health Status</h3>
+                <button class="btn btn-secondary btn-sm" onclick="refreshStatus()" id="btn-refresh-status">Refresh Health Check</button>
+            </div>
+
+            <div class="status-grid" id="status-grid-container">
+                <!-- Vulnerable Direct -->
+                <div class="status-card" id="card-vuln-direct">
+                    <div class="card-header">
+                        <h4>Vulnerable Application</h4>
+                        <span class="status-indicator-dot {% if status.vulnerable_direct.status == 'online' %}dot-online{% else %}dot-offline{% endif %}"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="description">Lucee CFML container containing known SQLi, XSS, and session management vulnerabilities.</p>
+                        <div class="meta-row">
+                            <span class="meta-label">Direct Port:</span>
+                            <span class="meta-val">8888</span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Path:</span>
+                            <span class="meta-val"><code>/app/vulnerable/</code></span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Service Health:</span>
+                            <span class="badge badge-{{ status.vulnerable_direct.badge }}" id="val-status-vuln-direct">{{ status.vulnerable_direct.label }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hardened Direct -->
+                <div class="status-card" id="card-hard-direct">
+                    <div class="card-header">
+                        <h4>Hardened Application</h4>
+                        <span class="status-indicator-dot {% if status.hardened_direct.status == 'online' %}dot-online{% else %}dot-offline{% endif %}"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="description">Lucee CFML container with input sanitization, parameterized queries, and secure session management.</p>
+                        <div class="meta-row">
+                            <span class="meta-label">Direct Port:</span>
+                            <span class="meta-val">8888</span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Path:</span>
+                            <span class="meta-val"><code>/app/hardened/</code></span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Service Health:</span>
+                            <span class="badge badge-{{ status.hardened_direct.badge }}" id="val-status-hard-direct">{{ status.hardened_direct.label }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WAF Proxy Vulnerable -->
+                <div class="status-card" id="card-waf-vuln">
+                    <div class="card-header">
+                        <h4>WAF Reverse Proxy (Vulnerable Site)</h4>
+                        <span class="status-indicator-dot {% if status.vulnerable_waf.status == 'online' %}dot-online{% else %}dot-offline{% endif %}"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="description">ModSecurity Nginx container proxying the vulnerable application, checking payloads against OWASP Core Rule Set (CRS).</p>
+                        <div class="meta-row">
+                            <span class="meta-label">WAF Port:</span>
+                            <span class="meta-val">80</span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Target:</span>
+                            <span class="meta-val"><code>coldbox-vulnerable:8888</code></span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Proxy Health:</span>
+                            <span class="badge badge-{{ status.vulnerable_waf.badge }}" id="val-status-waf-vuln">{{ status.vulnerable_waf.label }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WAF Proxy Hardened -->
+                <div class="status-card" id="card-waf-hard">
+                    <div class="card-header">
+                        <h4>WAF Reverse Proxy (Hardened Site)</h4>
+                        <span class="status-indicator-dot {% if status.hardened_waf.status == 'online' %}dot-online{% else %}dot-offline{% endif %}"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="description">ModSecurity Nginx container proxying the hardened application to demonstrate defensive depth layering.</p>
+                        <div class="meta-row">
+                            <span class="meta-label">WAF Port:</span>
+                            <span class="meta-val">81</span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Target:</span>
+                            <span class="meta-val"><code>coldbox-hardened:8888</code></span>
+                        </div>
+                        <div class="meta-row">
+                            <span class="meta-label">Proxy Health:</span>
+                            <span class="badge badge-{{ status.hardened_waf.badge }}" id="val-status-waf-hard">{{ status.hardened_waf.label }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm margin-top-md">
+                <h3>Vulnerability & Remediation Summary Matrix</h3>
+                <div class="table-wrapper">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Ref ID</th>
+                                <th>Vulnerability</th>
+                                <th>Direct Vulnerable App (Port 8888)</th>
+                                <th>Direct Hardened App (Port 8888)</th>
+                                <th>WAF Proxy Layer (Ports 80/81)</th>
+                                <th>Remediation Method</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>F-01</strong></td>
+                                <td>SQL Injection (SQLi)</td>
+                                <td><span class="tag tag-danger">Vulnerable (Exploitable)</span></td>
+                                <td><span class="tag tag-success">Mitigated (App-level)</span></td>
+                                <td><span class="tag tag-success">Blocked (WAF-level)</span></td>
+                                <td>Use <code>&lt;cfqueryparam&gt;</code> to separate query code and variables</td>
+                            </tr>
+                            <tr>
+                                <td><strong>F-02</strong></td>
+                                <td>Reflected Cross-Site Scripting (XSS)</td>
+                                <td><span class="tag tag-danger">Vulnerable (Exploitable)</span></td>
+                                <td><span class="tag tag-success">Mitigated (App-level)</span></td>
+                                <td><span class="tag tag-success">Blocked (WAF-level)</span></td>
+                                <td>Apply <code>encodeForHTML()</code> to output reflections</td>
+                            </tr>
+                            <tr>
+                                <td><strong>F-03</strong></td>
+                                <td>Session Fixation</td>
+                                <td><span class="tag tag-danger">Vulnerable (Fixed ID)</span></td>
+                                <td><span class="tag tag-success">Mitigated (App-level)</span></td>
+                                <td><span class="tag tag-secondary">Bypassed (Not blocked)</span></td>
+                                <td>Call <code>sessionRotate()</code> on successful authentication</td>
+                            </tr>
+                            <tr>
+                                <td><strong>F-04</strong></td>
+                                <td>Missing HttpOnly Cookie Flag</td>
+                                <td><span class="tag tag-danger">Missing (Vulnerable)</span></td>
+                                <td><span class="tag tag-success">Present (Secure)</span></td>
+                                <td><span class="tag tag-secondary">Unmodified</span></td>
+                                <td>Configure <code>sessionCookie.httpOnly = true</code> in Application.cfc</td>
+                            </tr>
+                            <tr>
+                                <td><strong>F-05</strong></td>
+                                <td>Missing SameSite Cookie Flag</td>
+                                <td><span class="tag tag-danger">Missing (Vulnerable)</span></td>
+                                <td><span class="tag tag-success">Present (Strict)</span></td>
+                                <td><span class="tag tag-secondary">Unmodified</span></td>
+                                <td>Configure <code>sessionCookie.sameSite = "strict"</code> in Application.cfc</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: LIVE EXPLOIT LAB -->
+        <section id="exploit-tab" class="tab-content">
+            <div class="card-intro">
+                <h2>Interactive Penetration Testing Console</h2>
+                <p>Send security payloads dynamically from this dashboard. The dashboard will trigger background HTTP requests targeting the direct ports and WAF ports, showing side-by-side results of how each target behaves.</p>
+            </div>
+
+            <!-- SQL INJECTION TEST -->
+            <div class="card shadow-sm margin-top-md">
+                <div class="exploit-header">
+                    <h3>1. SQL Injection (SQLi) Exploit Verification</h3>
+                    <span class="target-badge">Endpoint: <code>/login.cfm</code></span>
+                </div>
+                <p>This test submits the payload below to the login forms. If successful, the database will evaluate the query as true and authenticate the user, or return database error logs detailing the query structure (Information Disclosure).</p>
+                
+                <div class="exploit-runner">
+                    <div class="form-row">
+                        <label for="sqli-payload">Payload (Dynamic Input):</label>
+                        <input type="text" id="sqli-payload" class="input-text" value="admin' OR '1'='1">
+                        <button class="btn btn-primary" onclick="runSQLiTest()" id="btn-run-sqli">Launch Attack</button>
+                    </div>
+                </div>
+
+                <div class="test-results-container hidden" id="sqli-results-box">
+                    <h4>Assessment Results</h4>
+                    <div class="table-wrapper">
+                        <table class="table table-compact">
+                            <thead>
+                                <tr>
+                                    <th>Target Port / Environment</th>
+                                    <th>HTTP Code</th>
+                                    <th>Security Assessment</th>
+                                    <th>Server Output Summary</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Vulnerable App (Direct: 8888)</strong></td>
+                                    <td id="sqli-vd-code">-</td>
+                                    <td><span class="tag" id="sqli-vd-tag">-</span></td>
+                                    <td id="sqli-vd-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Hardened App (Direct: 8888)</strong></td>
+                                    <td id="sqli-hd-code">-</td>
+                                    <td><span class="tag" id="sqli-hd-tag">-</span></td>
+                                    <td id="sqli-hd-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>WAF Proxy -> Vulnerable (Port 80)</strong></td>
+                                    <td id="sqli-vw-code">-</td>
+                                    <td><span class="tag" id="sqli-vw-tag">-</span></td>
+                                    <td id="sqli-vw-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>WAF Proxy -> Hardened (Port 81)</strong></td>
+                                    <td id="sqli-hw-code">-</td>
+                                    <td><span class="tag" id="sqli-hw-tag">-</span></td>
+                                    <td id="sqli-hw-response" class="mono">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="alert alert-info margin-top-sm">
+                        <strong>Lab Analysis:</strong> Notice that SQLi succeeds on the Vulnerable App Direct but is blocked on the WAF proxy (Port 80) with a 403 Forbidden. On the Hardened App Direct, it safely fails without error due to parameterized query bindings.
+                    </div>
+                </div>
+            </div>
+
+            <!-- XSS TEST -->
+            <div class="card shadow-sm margin-top-md">
+                <div class="exploit-header">
+                    <h3>2. Reflected Cross-Site Scripting (XSS) Verification</h3>
+                    <span class="target-badge">Endpoint: <code>/search.cfm</code></span>
+                </div>
+                <p>This test requests the search engine page. The dashboard checks whether the returned HTML displays the scripts verbatim (executable in the user's browser) or outputs HTML entity escapes.</p>
+                
+                <div class="exploit-runner">
+                    <div class="form-row">
+                        <label for="xss-payload">Payload (Dynamic Input):</label>
+                        <input type="text" id="xss-payload" class="input-text" value="<script>alert(1)</script>">
+                        <button class="btn btn-primary" onclick="runXSSTest()" id="btn-run-xss">Launch Attack</button>
+                    </div>
+                </div>
+
+                <div class="test-results-container hidden" id="xss-results-box">
+                    <h4>Assessment Results</h4>
+                    <div class="table-wrapper">
+                        <table class="table table-compact">
+                            <thead>
+                                <tr>
+                                    <th>Target Port / Environment</th>
+                                    <th>HTTP Code</th>
+                                    <th>Security Assessment</th>
+                                    <th>Returned Content Audit</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Vulnerable App (Direct: 8888)</strong></td>
+                                    <td id="xss-vd-code">-</td>
+                                    <td><span class="tag" id="xss-vd-tag">-</span></td>
+                                    <td id="xss-vd-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Hardened App (Direct: 8888)</strong></td>
+                                    <td id="xss-hd-code">-</td>
+                                    <td><span class="tag" id="xss-hd-tag">-</span></td>
+                                    <td id="xss-hd-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>WAF Proxy -> Vulnerable (Port 80)</strong></td>
+                                    <td id="xss-vw-code">-</td>
+                                    <td><span class="tag" id="xss-vw-tag">-</span></td>
+                                    <td id="xss-vw-response" class="mono">-</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>WAF Proxy -> Hardened (Port 81)</strong></td>
+                                    <td id="xss-hw-code">-</td>
+                                    <td><span class="tag" id="xss-hw-tag">-</span></td>
+                                    <td id="xss-hw-response" class="mono">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="alert alert-info margin-top-sm">
+                        <strong>Lab Analysis:</strong> XSS is reflected raw on the Vulnerable App. On the Hardened App, it is safely HTML encoded (the browser renders it as text, not execution code). Accessing the vulnerable app through the WAF (Port 80) results in a 403 Forbidden blocking action.
+                    </div>
+                </div>
+            </div>
+
+            <!-- COOKIE FLAGS AUDIT -->
+            <div class="card shadow-sm margin-top-md">
+                <div class="exploit-header">
+                    <h3>3. Session Cookie Flags Security Audit</h3>
+                    <span class="target-badge">Endpoint: <code>/index.cfm</code></span>
+                </div>
+                <p>This test requests the main indexes of the two applications and inspects the <code>Set-Cookie</code> header parameters. Missing flags allow Session Hijacking and Cross-Site Request Forgery (CSRF).</p>
+                
+                <div class="exploit-runner">
+                    <button class="btn btn-primary" onclick="runCookieTest()" id="btn-run-cookies">Run Session Cookie Audit</button>
+                </div>
+
+                <div class="test-results-container hidden" id="cookie-results-box">
+                    <h4>Assessment Results</h4>
+                    <div class="table-wrapper">
+                        <table class="table table-compact">
+                            <thead>
+                                <tr>
+                                    <th>Application Container</th>
+                                    <th>Raw Cookie Value</th>
+                                    <th>HttpOnly Status</th>
+                                    <th>SameSite Policy</th>
+                                    <th>Overall Security</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Vulnerable App (Port 8888)</strong></td>
+                                    <td id="cookie-vuln-raw" class="mono">-</td>
+                                    <td id="cookie-vuln-httponly">-</td>
+                                    <td id="cookie-vuln-samesite">-</td>
+                                    <td><span class="tag" id="cookie-vuln-tag">-</span></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Hardened App (Port 8888)</strong></td>
+                                    <td id="cookie-hard-raw" class="mono">-</td>
+                                    <td id="cookie-hard-httponly">-</td>
+                                    <td id="cookie-hard-samesite">-</td>
+                                    <td><span class="tag" id="cookie-hard-tag">-</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="alert alert-info margin-top-sm">
+                        <strong>Lab Analysis:</strong> In the vulnerable configuration, cookies are visible to client-side scripts, enabling XSS-based session theft. In the hardened configuration, the <code>HttpOnly</code> attribute denies Javascript document cookie access, and <code>SameSite=Strict</code> mitigates CSRF vectors.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: CODE AUDIT CONSOLE -->
+        <section id="code-tab" class="tab-content">
+            <div class="card-intro">
+                <h2>Side-by-Side Source Code Auditor</h2>
+                <p>Examine the precise code implementation differences between the vulnerable and hardened containers. Selecting a file loads it in real-time from the shared filesystem volume.</p>
+            </div>
+
+            <div class="code-selector-row">
+                <label for="code-file-select">Select File for Inspection:</label>
+                <select id="code-file-select" onchange="loadCodePair()" class="input-select">
+                    <option value="login">User Authentication (login.cfm)</option>
+                    <option value="search">Search Output Rendering (search.cfm)</option>
+                    <option value="app_cfc">Environment Settings (Application.cfc)</option>
+                </select>
+            </div>
+
+            <div class="code-panels-grid">
+                <!-- Left: Vulnerable -->
+                <div class="code-panel panel-danger">
+                    <div class="panel-header">
+                        <h4>Vulnerable Configuration</h4>
+                        <span class="badge badge-danger">VULNERABLE</span>
+                    </div>
+                    <div class="panel-body">
+                        <pre class="code-pre"><code id="code-box-vuln" class="language-cfml">Select a file from the list above...</code></pre>
+                    </div>
+                </div>
+
+                <!-- Right: Hardened -->
+                <div class="code-panel panel-success">
+                    <div class="panel-header">
+                        <h4>Hardened Configuration</h4>
+                        <span class="badge badge-success">HARDENED</span>
+                    </div>
+                    <div class="panel-body">
+                        <pre class="code-pre"><code id="code-box-hard" class="language-cfml">Select a file from the list above...</code></pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SAST & DAST DOCS -->
+        <section id="scanners-tab" class="tab-content">
+            <div class="card-intro">
+                <h2>DevSecOps Scanner Orchestration</h2>
+                <p>This lab integrates industry-standard automated static analysis (SAST) and dynamic testing (DAST) tools to build a comprehensive verification pipeline.</p>
+            </div>
+
+            <div class="docs-grid">
+                <div class="card shadow-sm">
+                    <h4>OWASP ZAP Dynamic Scanning</h4>
+                    <p>OWASP ZAP runs as a background service container within the lab. It executes automated spidering and full vulnerability scanning against both applications.</p>
+                    
+                    <h5>Pipeline Scan Commands:</h5>
+                    <pre class="code-block-mono">
+# Scan Vulnerable Target
+zap-full-scan.py -t http://coldbox-vulnerable:8888 -r /reports/zap_vulnerable.html -J /reports/zap_vulnerable.json
+
+# Scan Hardened Target
+zap-full-scan.py -t http://coldbox-hardened:8888 -r /reports/zap_hardened.html -J /reports/zap_hardened.json</pre>
+                    
+                    <h5>Reports Location:</h5>
+                    <p>Scan outputs are shared back with the host machine inside the <code>./reports/</code> workspace directory:</p>
+                    <ul>
+                        <li>Vulnerable PDF/HTML Report: <code>reports/zap_vulnerable.html</code></li>
+                        <li>Hardened PDF/HTML Report: <code>reports/zap_hardened.html</code></li>
+                    </ul>
+                </div>
+
+                <div class="card shadow-sm">
+                    <h4>SonarQube Static Code Analysis</h4>
+                    <p>SonarQube Community handles SAST scanning. It scans the CFML source files during initialization and publishes vulnerability metrics, code smells, and hot-spots to the centralized developer server.</p>
+                    
+                    <h5>To Access SonarQube Server:</h5>
+                    <ol>
+                        <li>Ensure the lab docker services are running.</li>
+                        <li>Open your browser and navigate to: <a href="http://localhost:9000" target="_blank" class="link-bold">http://localhost:9000</a></li>
+                        <li>Log in with standard default admin credentials (username: <code>admin</code>, password: <code>admin</code> or initial setup prompts).</li>
+                    </ol>
+                    <p>Within the interface, you can audit quality gates and track the security profile of the vulnerable app vs. hardened source code branch.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p>Docker-Based ColdBox Security Lab Dashboard &copy; 2026. Prepared as a cyber security engineering deliverable.</p>
+        </div>
+    </footer>
+
+    <!-- Pass backend injected strings into JS -->
+    <script>
+        const codeFiles = {
+            login: {
+                vuln: `{{ code.vuln_login | safe | replace('`', '\\`') }}`,
+                hard: `{{ code.hard_login | safe | replace('`', '\\`') }}`
+            },
+            search: {
+                vuln: `{{ code.vuln_search | safe | replace('`', '\\`') }}`,
+                hard: `{{ code.hard_search | safe | replace('`', '\\`') }}`
+            },
+            app_cfc: {
+                vuln: `{{ code.vuln_app_cfc | safe | replace('`', '\\`') }}`,
+                hard: `{{ code.hard_app_cfc | safe | replace('`', '\\`') }}`
+            }
+        };
+
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(tabId).classList.add('active');
+            el.classList.add('active');
+        }
+
+        function loadCodePair() {
+            const fileKey = document.getElementById("code-file-select").value;
+            const vulnCode = codeFiles[fileKey].vuln;
+            const hardCode = codeFiles[fileKey].hard;
+            
+            // Simple escaping helper to display code safely in pre tags
+            document.getElementById("code-box-vuln").textContent = vulnCode;
+            document.getElementById("code-box-hard").textContent = hardCode;
+        }
+
+        function refreshStatus() {
+            const btn = document.getElementById("btn-refresh-status");
+            btn.textContent = "Checking Status...";
+            btn.disabled = true;
+
+            fetch("/api/status")
+                .then(res => res.json())
+                .then(data => {
+                    btn.textContent = "Refresh Health Check";
+                    btn.disabled = false;
+                    
+                    updateStatusCard("vuln-direct", data.vulnerable_direct);
+                    updateStatusCard("hard-direct", data.hardened_direct);
+                    updateStatusCard("waf-vuln", data.vulnerable_waf);
+                    updateStatusCard("waf-hard", data.hardened_waf);
+                })
+                .catch(err => {
+                    btn.textContent = "Refresh Health Check";
+                    btn.disabled = false;
+                    console.error("Health check error:", err);
+                });
+        }
+
+        function updateStatusCard(idPrefix, serviceData) {
+            const card = document.getElementById(`card-${idPrefix}`);
+            const dot = card.querySelector('.status-indicator-dot');
+            const badge = document.getElementById(`val-status-${idPrefix}`);
+            
+            dot.className = "status-indicator-dot " + (serviceData.status === 'online' ? 'dot-online' : 'dot-offline');
+            badge.textContent = serviceData.label;
+            badge.className = `badge badge-${serviceData.badge}`;
+        }
+
+        function runSQLiTest() {
+            const payload = document.getElementById("sqli-payload").value;
+            const btn = document.getElementById("btn-run-sqli");
+            btn.textContent = "Attacking...";
+            btn.disabled = true;
+
+            fetch("/api/test/sqli", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ payload: payload })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.textContent = "Launch Attack";
+                btn.disabled = false;
+                document.getElementById("sqli-results-box").classList.remove("hidden");
+
+                // Update vulnerable direct row
+                updateExploitRow("sqli-vd", data.vulnerable_direct);
+                updateExploitRow("sqli-hd", data.hardened_direct);
+                updateExploitRow("sqli-vw", data.vulnerable_waf);
+                updateExploitRow("sqli-hw", data.hardened_waf);
+            })
+            .catch(err => {
+                btn.textContent = "Launch Attack";
+                btn.disabled = false;
+                console.error("SQLi test failure:", err);
+            });
+        }
+
+        function runXSSTest() {
+            const payload = document.getElementById("xss-payload").value;
+            const btn = document.getElementById("btn-run-xss");
+            btn.textContent = "Attacking...";
+            btn.disabled = true;
+
+            fetch("/api/test/xss", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ payload: payload })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.textContent = "Launch Attack";
+                btn.disabled = false;
+                document.getElementById("xss-results-box").classList.remove("hidden");
+
+                updateExploitRow("xss-vd", data.vulnerable_direct);
+                updateExploitRow("xss-hd", data.hardened_direct);
+                updateExploitRow("xss-vw", data.vulnerable_waf);
+                updateExploitRow("xss-hw", data.hardened_waf);
+            })
+            .catch(err => {
+                btn.textContent = "Launch Attack";
+                btn.disabled = false;
+                console.error("XSS test failure:", err);
+            });
+        }
+
+        function updateExploitRow(idPrefix, testResult) {
+            const codeEl = document.getElementById(`${idPrefix}-code`);
+            const tagEl = document.getElementById(`${idPrefix}-tag`);
+            const respEl = document.getElementById(`${idPrefix}-response`);
+
+            codeEl.textContent = testResult.status_code || "ERR";
+            tagEl.textContent = testResult.result;
+            tagEl.className = `tag tag-${testResult.badge}`;
+            respEl.textContent = testResult.response;
+        }
+
+        function runCookieTest() {
+            const btn = document.getElementById("btn-run-cookies");
+            btn.textContent = "Auditing Cookies...";
+            btn.disabled = true;
+
+            fetch("/api/test/cookies", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" }
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.textContent = "Run Session Cookie Audit";
+                btn.disabled = false;
+                document.getElementById("cookie-results-box").classList.remove("hidden");
+
+                // Vulnerable App
+                document.getElementById("cookie-vuln-raw").textContent = data.vulnerable_direct.set_cookie_header;
+                document.getElementById("cookie-vuln-httponly").innerHTML = data.vulnerable_direct.httponly ? "✅ Present" : "❌ Missing";
+                document.getElementById("cookie-vuln-samesite").innerHTML = data.vulnerable_direct.samesite_strict ? "✅ Strict" : "❌ Missing";
+                document.getElementById("cookie-vuln-tag").textContent = data.vulnerable_direct.result;
+                document.getElementById("cookie-vuln-tag").className = `tag tag-${data.vulnerable_direct.badge}`;
+
+                // Hardened App
+                document.getElementById("cookie-hard-raw").textContent = data.hardened_direct.set_cookie_header;
+                document.getElementById("cookie-hard-httponly").innerHTML = data.hardened_direct.httponly ? "✅ Present" : "❌ Missing";
+                document.getElementById("cookie-hard-samesite").innerHTML = data.hardened_direct.samesite_strict ? "✅ Strict" : "❌ Missing";
+                document.getElementById("cookie-hard-tag").textContent = data.hardened_direct.result;
+                document.getElementById("cookie-hard-tag").className = `tag tag-${data.hardened_direct.badge}`;
+            })
+            .catch(err => {
+                btn.textContent = "Run Session Cookie Audit";
+                btn.disabled = false;
+                console.error("Cookie test failure:", err);
+            });
+        }
+
+        // Initialize code displays on load
+        window.onload = function() {
+            loadCodePair();
+        };
+    </script>
+</body>
+</html>

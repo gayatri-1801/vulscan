@@ -1,0 +1,7 @@
+FROM lucee/lucee:5.3-light
+
+# Copy the vulnerable application code into the Lucee webroot
+COPY ./app/vulnerable/ /var/www/
+
+# Expose Tomcat default port
+EXPOSE 8888
